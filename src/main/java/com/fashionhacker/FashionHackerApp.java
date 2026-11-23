@@ -10,10 +10,12 @@ import java.util.Scanner;
 
 public class FashionHackerApp {
     private final ClosetRepository repo;
+    private final WeatherClient weatherClient;
     private final Scanner scanner;
 
-    public FashionHackerApp(ClosetRepository repo, Scanner scanner) {
+    public FashionHackerApp(ClosetRepository repo, WeatherClient weatherClient, Scanner scanner) {
         this.repo = repo;
+        this.weatherClient = weatherClient;
         this.scanner = scanner;
     }
 
@@ -25,6 +27,7 @@ public class FashionHackerApp {
 
         FashionHackerApp app = new FashionHackerApp(
                 new ClosetRepository(closetPath, new ObjectMapper()),
+                new WeatherClient(),
                 new Scanner(System.in));
 
         try {
@@ -41,6 +44,7 @@ public class FashionHackerApp {
             System.out.println("1. View closet");
             System.out.println("2. Add clothing");
             System.out.println("3. Remove clothing");
+            System.out.println("4. Check current weather");
             System.out.println("0. Exit");
 
             String choice = prompt("Choose an option: ");
@@ -53,6 +57,9 @@ public class FashionHackerApp {
                     break;
                 case "3":
                     removeClothing();
+                    break;
+                case "4":
+                    checkWeather();
                     break;
                 case "0":
                     running = false;
@@ -122,6 +129,25 @@ public class FashionHackerApp {
         System.out.println("Removed " + removed.name() + " from your closet.");
     }
 
+    private void checkWeather() {
+        double lat = readDouble("Latitude (-90 to 90): ");
+        double lon = readDouble("Longitude (-180 to 180): ");
+
+        try {
+            WeatherConditions weather = weatherClient.getCurrentForecast(lat, lon);
+            int precip = weather.precipitationProbabilityPercent();
+            String precipText = (precip < 0) ? "unknown" : (precip + "%");
+            System.out.println("\nWeather: " + weather.summary() + ", " + Math.round(weather.temperatureF())
+                    + " F, precipitation chance: " + precipText);
+        } catch (IllegalArgumentException e) {
+            System.out.println("Invalid location: " + e.getMessage());
+        } catch (IOException e) {
+            System.out.println("Unable to get weather data: " + e.getMessage());
+        } catch (InterruptedException e) {
+            System.err.println("Weather request was interrupted.");
+        }
+    }
+
     private void printClothing(List<ClothingItem> items) {
         for (int i = 0; i < items.size(); i++) {
             ClothingItem item = items.get(i);
@@ -142,6 +168,16 @@ public class FashionHackerApp {
                 return Integer.parseInt(prompt(message));
             } catch (NumberFormatException e) {
                 System.out.println("Enter a whole number.");
+            }
+        }
+    }
+
+    private double readDouble(String message) {
+        while (true) {
+            try {
+                return Double.parseDouble(prompt(message));
+            } catch (NumberFormatException e) {
+                System.out.println("Enter a valid number.");
             }
         }
     }
