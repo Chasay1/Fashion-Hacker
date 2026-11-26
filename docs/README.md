@@ -9,36 +9,36 @@ I wish I could have it automated for me so I can just get it and get out the doo
 
 ## How It Works
 
-A paragraph or a few bullets explaining what the software does at a
-high level. If you have a diagram, embed it here:
+Fashion Hacker will be a Java command-line tool that recommends outfits based on current weather and the clothes in a personal closet. The MVP will let users view, add, and remove closet items, then request an outfit suggestion. To make a recommendation, the application will read the saved closet, retrieve temperature and precipitation from the National Weather Service API using Java's `HttpClient`, parse the response with Jackson, and select suitable clothes. Closet data will be stored in a local JSON file so it can persist between runs.
 
-![System diagram](diagram.png)
+![Planned system diagram](diagram.png) ([editable source](diagram.json))
 
 ## Tech Stack
 
 - **Language:** Java
-- **Libraries:** HTTPClient, Jackson
+- **Libraries:** Java `HttpClient`, Jackson
 - **External tools:** National Weather Service API
+- **Data storage:** Local JSON file
 
 ## Setup
+
+Requires JDK 17 or newer and Maven.
 
 ```bash
 git clone https://github.com/Chasay1/Fashion-Hacker
 cd Fashion-Hacker
+mvn test
 ```
 
 ## Usage
 
 ```bash
-java main.java
+mvn exec:java -Dexec.mainClass=com.fashionhacker.FashionHackerApp
 ```
 
-From here, follow the instructions from the UI
+Follow the menu prompts to manage your closet or request an outfit. Recommendations require latitude and longitude coordinates. Closet data is saved to `data/closet.json` by default; set `FASHION_HACKER_CLOSET` to use a different file.
 
 ## Roadmap
-
-Features you haven't built yet but plan to (pull these from your
-"Schedule" quadrant in the Eisenhower Matrix).
 
 - [ ] Color matching 
 - [ ] Multiple saved locations/default location

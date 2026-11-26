@@ -11,11 +11,17 @@ import java.util.Scanner;
 public class FashionHackerApp {
     private final ClosetRepository repo;
     private final WeatherClient weatherClient;
+    private final OutfitRecommender recommender;
     private final Scanner scanner;
 
-    public FashionHackerApp(ClosetRepository repo, WeatherClient weatherClient, Scanner scanner) {
+    public FashionHackerApp(
+            ClosetRepository repo,
+            WeatherClient weatherClient,
+            OutfitRecommender recommender,
+            Scanner scanner) {
         this.repo = repo;
         this.weatherClient = weatherClient;
+        this.recommender = recommender;
         this.scanner = scanner;
     }
 
@@ -28,6 +34,7 @@ public class FashionHackerApp {
         FashionHackerApp app = new FashionHackerApp(
                 new ClosetRepository(closetPath, new ObjectMapper()),
                 new WeatherClient(),
+                new OutfitRecommender(),
                 new Scanner(System.in));
 
         try {
@@ -44,7 +51,7 @@ public class FashionHackerApp {
             System.out.println("1. View closet");
             System.out.println("2. Add clothing");
             System.out.println("3. Remove clothing");
-            System.out.println("4. Check current weather");
+            System.out.println("4. Get outfit recommendation");
             System.out.println("0. Exit");
 
             String choice = prompt("Choose an option: ");
@@ -59,7 +66,7 @@ public class FashionHackerApp {
                     removeClothing();
                     break;
                 case "4":
-                    checkWeather();
+                    recommendOutfit();
                     break;
                 case "0":
                     running = false;
@@ -129,9 +136,15 @@ public class FashionHackerApp {
         System.out.println("Removed " + removed.name() + " from your closet.");
     }
 
-    private void checkWeather() {
+    private void recommendOutfit() throws IOException {
         double lat = readDouble("Latitude (-90 to 90): ");
         double lon = readDouble("Longitude (-180 to 180): ");
+
+        List<ClothingItem> closet = repo.load();
+        if (closet.isEmpty()) {
+            System.out.println("Your closet is empty. Add clothing before requesting an outfit.");
+            return;
+        }
 
         try {
             WeatherConditions weather = weatherClient.getCurrentForecast(lat, lon);
@@ -139,8 +152,13 @@ public class FashionHackerApp {
             String precipText = (precip < 0) ? "unknown" : (precip + "%");
             System.out.println("\nWeather: " + weather.summary() + ", " + Math.round(weather.temperatureF())
                     + " F, precipitation chance: " + precipText);
+            List<ClothingItem> outfit = recommender.recommend(closet, weather);
+            System.out.println("Recommended outfit:");
+            printClothing(outfit);
         } catch (IllegalArgumentException e) {
             System.out.println("Invalid location: " + e.getMessage());
+        } catch (IllegalStateException e) {
+            System.out.println("Unable to recommend an outfit: " + e.getMessage());
         } catch (IOException e) {
             System.out.println("Unable to get weather data: " + e.getMessage());
         } catch (InterruptedException e) {
