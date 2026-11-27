@@ -8,6 +8,8 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.ArrayList;
+import java.util.List;
 
 public class WeatherClient {
     private static final String NWS_BASE = "https://api.weather.gov/";
@@ -17,35 +19,105 @@ public class WeatherClient {
     private final ObjectMapper mapper = new ObjectMapper();
 
     public WeatherConditions getCurrentForecast(double lat, double lon) throws IOException, InterruptedException {
+        String json = fetchForecastJson(lat, lon, "forecastHourly");
+        return parseCurrentForecast(json);
+    }
+
+    public WeatherConditions getForecastForWindow(double lat, double lon, int hours)
+            throws IOException, InterruptedException {
+        if (hours < 1) {
+            throw new IllegalArgumentException("Hours must be at least 1.");
+        }
+        String json = fetchForecastJson(lat, lon, "forecastHourly");
+        return parseForecastWindow(json, hours);
+    }
+
+    public List<ForecastPeriod> getUpcomingForecastPeriods(double lat, double lon)
+            throws IOException, InterruptedException {
+        String json = fetchForecastJson(lat, lon, "forecast");
+        return parseForecastPeriods(json);
+    }
+
+    WeatherConditions parseCurrentForecast(String json) throws IOException {
+        JsonNode periods = readPeriods(json);
+        return parsePeriod(periods.get(0));
+    }
+
+    WeatherConditions parseForecastWindow(String json, int hours) throws IOException {
+        if (hours < 1) {
+            throw new IllegalArgumentException("Hours must be at least 1.");
+        }
+        JsonNode periods = readPeriods(json);
+        int limit = Math.min(hours, periods.size());
+
+        double minTemp = Double.MAX_VALUE;
+        double maxTemp = -Double.MAX_VALUE;
+        int maxPrecip = -1;
+        List<String> summaries = new ArrayList<>();
+
+        for (int i = 0; i < limit; i++) {
+            WeatherConditions cond = parsePeriod(periods.get(i));
+            if (cond.lowTemperatureF() < minTemp) {
+                minTemp = cond.lowTemperatureF();
+            }
+            if (cond.highTemperatureF() > maxTemp) {
+                maxTemp = cond.highTemperatureF();
+            }
+            if (cond.precipitationProbabilityPercent() > maxPrecip) {
+                maxPrecip = cond.precipitationProbabilityPercent();
+            }
+            if (!summaries.contains(cond.summary())) {
+                summaries.add(cond.summary());
+            }
+        }
+
+        return new WeatherConditions(minTemp, maxTemp, maxPrecip, String.join(" -> ", summaries));
+    }
+
+    List<ForecastPeriod> parseForecastPeriods(String json) throws IOException {
+        JsonNode periods = readPeriods(json);
+        List<ForecastPeriod> result = new ArrayList<>();
+        for (int i = 0; i < periods.size(); i++) {
+            JsonNode period = periods.get(i);
+            String name = period.path("name").asText();
+            result.add(new ForecastPeriod(name, parsePeriod(period)));
+        }
+        return result;
+    }
+
+    private String fetchForecastJson(double lat, double lon, String urlField)
+            throws IOException, InterruptedException {
         if (lat < -90 || lat > 90 || lon < -180 || lon > 180) {
             throw new IllegalArgumentException("Latitude must be -90..90 and longitude must be -180..180.");
         }
 
-        // NWS /points gives the grid-specific forecast URL for these coordinates
+        // NWS /points gives the grid-specific forecast URLs for these coordinates
         String pointsUrl = NWS_BASE + String.format("points/%.4f,%.4f", lat, lon);
         JsonNode pointsJson = mapper.readTree(sendGet(pointsUrl));
-        String forecastUrl = pointsJson.path("properties").path("forecastHourly").asText();
+        String forecastUrl = pointsJson.path("properties").path(urlField).asText();
         if (forecastUrl.isEmpty()) {
             throw new IOException("Missing forecast URL from NWS response.");
         }
-        return parseCurrentForecast(sendGet(forecastUrl));
+        return sendGet(forecastUrl);
     }
 
-    WeatherConditions parseCurrentForecast(String json) throws IOException {
+    private JsonNode readPeriods(String json) throws IOException {
         JsonNode root = mapper.readTree(json);
         JsonNode periods = root.path("properties").path("periods");
         if (!periods.isArray() || periods.isEmpty()) {
             throw new IOException("No forecast periods returned by NWS.");
         }
+        return periods;
+    }
 
-        JsonNode current = periods.get(0);
-        double temp = current.path("temperature").asDouble();
-        String unit = current.path("temperatureUnit").asText("F");
+    private WeatherConditions parsePeriod(JsonNode period) {
+        double temp = period.path("temperature").asDouble();
+        String unit = period.path("temperatureUnit").asText("F");
         if (unit.equalsIgnoreCase("C")) {
             temp = temp * 9.0 / 5.0 + 32.0;
         }
-        int precip = current.path("probabilityOfPrecipitation").path("value").asInt(-1);
-        String summary = current.path("shortForecast").asText();
+        int precip = period.path("probabilityOfPrecipitation").path("value").asInt(-1);
+        String summary = period.path("shortForecast").asText();
         return new WeatherConditions(temp, precip, summary);
     }
 
