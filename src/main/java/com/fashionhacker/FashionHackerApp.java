@@ -137,6 +137,24 @@ public class FashionHackerApp {
     }
 
     private void recommendOutfit() throws IOException {
+        System.out.println("Recommendation mode:");
+        System.out.println("1. Current weather");
+        System.out.println("2. Upcoming hours forecast");
+        System.out.println("3. Future forecast period");
+        String mode = prompt("Choose a recommendation mode: ");
+
+        int hours = 0;
+        if (mode.equals("2")) {
+            hours = readInt("Number of upcoming hours (1-156): ");
+            if (hours < 1 || hours > 156) {
+                System.out.println("Enter between 1 and 156 hours.");
+                return;
+            }
+        } else if (!mode.equals("1") && !mode.equals("3")) {
+            System.out.println("Choose one of the listed recommendation modes.");
+            return;
+        }
+
         double lat = readDouble("Latitude (-90 to 90): ");
         double lon = readDouble("Longitude (-180 to 180): ");
 
@@ -147,11 +165,24 @@ public class FashionHackerApp {
         }
 
         try {
-            WeatherConditions weather = weatherClient.getCurrentForecast(lat, lon);
-            int precip = weather.precipitationProbabilityPercent();
-            String precipText = (precip < 0) ? "unknown" : (precip + "%");
-            System.out.println("\nWeather: " + weather.summary() + ", " + Math.round(weather.temperatureF())
-                    + " F, precipitation chance: " + precipText);
+            String label;
+            WeatherConditions weather;
+            if (mode.equals("1")) {
+                label = "Weather";
+                weather = weatherClient.getCurrentForecast(lat, lon);
+            } else if (mode.equals("2")) {
+                label = "Forecast (next " + hours + (hours == 1 ? " hour)" : " hours)");
+                weather = weatherClient.getForecastForWindow(lat, lon, hours);
+            } else {
+                ForecastPeriod selected = pickForecastPeriod(weatherClient.getUpcomingForecastPeriods(lat, lon));
+                if (selected == null) {
+                    return;
+                }
+                label = "Forecast (" + selected.name() + ")";
+                weather = selected.conditions();
+            }
+
+            System.out.println("\n" + label + ": " + formatWeather(weather));
             List<ClothingItem> outfit = recommender.recommend(closet, weather);
             System.out.println("Recommended outfit:");
             printClothing(outfit);
@@ -164,6 +195,30 @@ public class FashionHackerApp {
         } catch (InterruptedException e) {
             System.err.println("Weather request was interrupted.");
         }
+    }
+
+    private ForecastPeriod pickForecastPeriod(List<ForecastPeriod> periods) {
+        System.out.println("\nUpcoming forecast periods:");
+        for (int i = 0; i < periods.size(); i++) {
+            ForecastPeriod period = periods.get(i);
+            System.out.println((i + 1) + ". " + period.name() + " - " + formatWeather(period.conditions()));
+        }
+
+        int choice = readInt("Choose a forecast period: ");
+        if (choice < 1 || choice > periods.size()) {
+            System.out.println("That forecast period is not listed.");
+            return null;
+        }
+        return periods.get(choice - 1);
+    }
+
+    private String formatWeather(WeatherConditions weather) {
+        long low = Math.round(weather.lowTemperatureF());
+        long high = Math.round(weather.highTemperatureF());
+        String tempText = (low == high) ? (low + " F") : (low + "-" + high + " F");
+        int precip = weather.precipitationProbabilityPercent();
+        String precipText = (precip < 0) ? "unknown" : (precip + "%");
+        return weather.summary() + ", " + tempText + ", precipitation chance: " + precipText;
     }
 
     private void printClothing(List<ClothingItem> items) {

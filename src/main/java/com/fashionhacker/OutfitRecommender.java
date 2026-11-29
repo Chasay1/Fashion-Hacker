@@ -16,12 +16,12 @@ public class OutfitRecommender {
         int precip = Math.max(0, weather.precipitationProbabilityPercent());
 
         List<ClothingItem> outfit = new ArrayList<>();
-        outfit.add(findBestItem(closet, ClothingCategory.TOP, weather.temperatureF(), precip));
-        outfit.add(findBestItem(closet, ClothingCategory.BOTTOM, weather.temperatureF(), precip));
-        outfit.add(findBestItem(closet, ClothingCategory.FOOTWEAR, weather.temperatureF(), precip));
+        outfit.add(findBestItem(closet, ClothingCategory.TOP, weather, precip));
+        outfit.add(findBestItem(closet, ClothingCategory.BOTTOM, weather, precip));
+        outfit.add(findBestItem(closet, ClothingCategory.FOOTWEAR, weather, precip));
 
-        if (weather.temperatureF() <= OUTERWEAR_TEMP_F || precip >= RAIN_THRESHOLD) {
-            outfit.add(findBestItem(closet, ClothingCategory.OUTERWEAR, weather.temperatureF(), precip));
+        if (weather.lowTemperatureF() <= OUTERWEAR_TEMP_F || precip >= RAIN_THRESHOLD) {
+            outfit.add(findBestItem(closet, ClothingCategory.OUTERWEAR, weather, precip));
         }
 
         return outfit;
@@ -30,14 +30,23 @@ public class OutfitRecommender {
     private ClothingItem findBestItem(
             List<ClothingItem> closet,
             ClothingCategory category,
-            double tempF,
+            WeatherConditions weather,
             int precip) {
+        double low = weather.lowTemperatureF();
+        double high = weather.highTemperatureF();
+        boolean isOuterwear = category == ClothingCategory.OUTERWEAR;
+        double targetTemp = isOuterwear ? low : weather.temperatureF();
         boolean needRain = needsRainGear(category, precip);
+
         ClothingItem bestItem = null;
         double bestDiff = Double.MAX_VALUE;
 
         for (ClothingItem item : closet) {
-            if (item.category() != category || !item.isComfortableAt(tempF)) {
+            if (item.category() != category) {
+                continue;
+            }
+            boolean fitsTemp = isOuterwear ? item.isComfortableAt(low) : item.isComfortableAcross(low, high);
+            if (!fitsTemp) {
                 continue;
             }
             if (needRain && !item.rainSuitable()) {
@@ -45,7 +54,7 @@ public class OutfitRecommender {
             }
 
             double itemMid = (item.minTemperatureF() + item.maxTemperatureF()) / 2.0;
-            double diff = Math.abs(itemMid - tempF);
+            double diff = Math.abs(itemMid - targetTemp);
             if (bestItem == null || diff < bestDiff) {
                 bestItem = item;
                 bestDiff = diff;
@@ -53,9 +62,14 @@ public class OutfitRecommender {
         }
 
         if (bestItem == null) {
+            long lowRounded = Math.round(low);
+            long highRounded = Math.round(high);
+            String tempText = (isOuterwear || lowRounded == highRounded)
+                    ? lowRounded + " F"
+                    : lowRounded + "-" + highRounded + " F";
             throw new IllegalStateException(
                     "No weather-appropriate " + category.name().toLowerCase()
-                            + " found. Add an item that fits " + Math.round(tempF) + " F"
+                            + " found. Add an item that fits " + tempText
                             + (needRain ? " and is suitable for rain." : "."));
         }
 

@@ -73,4 +73,37 @@ class OutfitRecommenderTest {
 
         assertTrue(err.getMessage().contains("suitable for rain"));
     }
+
+    @Test
+    void coversFullRangeForBaseLayersAndColdestHourForOuterwear() {
+        List<ClothingItem> closet = List.of(
+                new ClothingItem("Tank top", ClothingCategory.TOP, 60, 85, false),
+                new ClothingItem("Long-sleeve shirt", ClothingCategory.TOP, 45, 75, false),
+                new ClothingItem("Jeans", ClothingCategory.BOTTOM, 45, 80, false),
+                new ClothingItem("Sneakers", ClothingCategory.FOOTWEAR, 45, 80, false),
+                new ClothingItem("Light jacket", ClothingCategory.OUTERWEAR, 35, 60, false));
+
+        List<ClothingItem> outfit = recommender.recommend(
+                closet, new WeatherConditions(48, 72, 15, "Cool morning -> Warm afternoon"));
+
+        List<String> names = new ArrayList<>();
+        for (ClothingItem item : outfit) {
+            names.add(item.name());
+        }
+        assertEquals(List.of("Long-sleeve shirt", "Jeans", "Sneakers", "Light jacket"), names);
+    }
+
+    @Test
+    void throwsWithRangeWhenNoBaseLayerFits() {
+        List<ClothingItem> closet = List.of(
+                new ClothingItem("T-shirt", ClothingCategory.TOP, 60, 85, false),
+                new ClothingItem("Jeans", ClothingCategory.BOTTOM, 40, 85, false),
+                new ClothingItem("Sneakers", ClothingCategory.FOOTWEAR, 40, 85, false));
+
+        IllegalStateException err = assertThrows(
+                IllegalStateException.class,
+                () -> recommender.recommend(closet, new WeatherConditions(45, 78, 0, "Clear")));
+
+        assertTrue(err.getMessage().contains("45-78 F"));
+    }
 }
