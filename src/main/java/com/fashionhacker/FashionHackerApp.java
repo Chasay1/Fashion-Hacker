@@ -45,16 +45,20 @@ public class FashionHackerApp {
     }
 
     private void run() throws IOException {
-        boolean running = true;
-        while (running && scanner.hasNextLine()) {
-            System.out.println("\nFashion Hacker");
-            System.out.println("1. View closet");
-            System.out.println("2. Add clothing");
-            System.out.println("3. Remove clothing");
-            System.out.println("4. Get outfit recommendation");
-            System.out.println("0. Exit");
+        printMenu();
+        boolean firstPrompt = true;
+        while (true) {
+            String message = firstPrompt
+                    ? "Choose an option: "
+                    : "\nChoose an option (1-4, m for menu, 0 to exit): ";
+            firstPrompt = false;
 
-            String choice = prompt("Choose an option: ");
+            System.out.print(message);
+            System.out.flush();
+            if (!scanner.hasNextLine()) {
+                return;
+            }
+            String choice = scanner.nextLine().trim();
             switch (choice) {
                 case "1":
                     viewCloset();
@@ -68,14 +72,27 @@ public class FashionHackerApp {
                 case "4":
                     recommendOutfit();
                     break;
-                case "0":
-                    running = false;
+                case "m":
+                case "menu":
+                    printMenu();
+                    firstPrompt = true;
                     break;
+                case "0":
+                    return;
                 default:
-                    System.out.println("Choose one of the listed options.");
+                    System.out.println("Choose 1-4, m for menu, or 0 to exit.");
                     break;
             }
         }
+    }
+
+    private void printMenu() {
+        System.out.println("\nFashion Hacker");
+        System.out.println("1. View closet");
+        System.out.println("2. Add clothing");
+        System.out.println("3. Remove clothing");
+        System.out.println("4. Get outfit recommendation");
+        System.out.println("0. Exit");
     }
 
     private void viewCloset() throws IOException {
@@ -232,6 +249,7 @@ public class FashionHackerApp {
 
     private String prompt(String message) {
         System.out.print(message);
+        System.out.flush();
         return scanner.nextLine().trim();
     }
 

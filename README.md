@@ -33,10 +33,50 @@ mvn test
 ## Usage
 
 ```bash
-mvn exec:java -Dexec.mainClass=com.fashionhacker.FashionHackerApp
+mvn compile exec:java -Dexec.mainClass=com.fashionhacker.FashionHackerApp
 ```
 
-Follow the menu prompts to manage your closet or request an outfit for the current weather, an upcoming multi-hour window, or a future forecast period. Recommendations require latitude and longitude coordinates. Closet data is saved to `data/closet.json` by default; set `FASHION_HACKER_CLOSET` to use a different file.
+Follow the menu prompts to manage your closet or request an outfit for the current weather, an upcoming multi-hour window, or a future forecast period. Recommendations require US latitude and longitude coordinates. Closet data is saved to `data/closet.json` by default; set `FASHION_HACKER_CLOSET` to use a different file.
+
+## Example
+```
+$ mvn -q compile exec:java -Dexec.mainClass=com.fashionhacker.FashionHackerApp
+
+Fashion Hacker
+1. View closet
+2. Add clothing
+3. Remove clothing
+4. Get outfit recommendation
+0. Exit
+Choose an option: 2
+Clothing name: Flannel Shirt
+Categories: TOP, BOTTOM, FOOTWEAR, OUTERWEAR
+Category: TOP
+Comfortable minimum temperature (F): 40
+Comfortable maximum temperature (F): 70
+Suitable for rainy weather? (y/n): n
+Added Flannel Shirt to your closet.
+
+... (after adding Jeans [BOTTOM, 35-75 F, n], Waterproof Boots [FOOTWEAR, 30-70 F, y], and Rain Jacket [OUTERWEAR, 35-65 F, y]) ...
+
+Choose an option (1-4, m for menu, 0 to exit): 4
+Recommendation mode:
+1. Current weather
+2. Upcoming hours forecast
+3. Future forecast period
+Choose a recommendation mode: 1
+Latitude (-90 to 90): 47.6062
+Longitude (-180 to 180): -122.3321
+
+Weather: Light Rain Likely, 48 F, precipitation chance: 67%
+Recommended outfit:
+1. Flannel Shirt - TOP, 40-70 F, rain suitable: no
+2. Jeans - BOTTOM, 35-75 F, rain suitable: no
+3. Waterproof Boots - FOOTWEAR, 30-70 F, rain suitable: yes
+4. Rain Jacket - OUTERWEAR, 35-65 F, rain suitable: yes
+
+Choose an option (1-4, m for menu, 0 to exit): 0
+```
 
 ## Roadmap
 
