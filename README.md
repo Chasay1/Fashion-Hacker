@@ -78,6 +78,10 @@ Recommended outfit:
 Choose an option (1-4, m for menu, 0 to exit): 0
 ```
 
+## Demo
+
+[Youtube](https://youtu.be/D_-SZMaqetQ)
+
 ## Roadmap
 
 - [ ] Color matching 
