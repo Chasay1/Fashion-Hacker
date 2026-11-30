@@ -91,7 +91,7 @@ public class WeatherClient {
             throw new IllegalArgumentException("Latitude must be -90..90 and longitude must be -180..180.");
         }
 
-        // NWS /points gives the grid-specific forecast URLs for these coordinates
+        // NWS forecasts are organized by grid cell rather than raw coordinates, so /points is required first.
         String pointsUrl = NWS_BASE + String.format("points/%.4f,%.4f", lat, lon);
         JsonNode pointsJson = mapper.readTree(sendGet(pointsUrl));
         String forecastUrl = pointsJson.path("properties").path(urlField).asText();
@@ -113,9 +113,11 @@ public class WeatherClient {
     private WeatherConditions parsePeriod(JsonNode period) {
         double temp = period.path("temperature").asDouble();
         String unit = period.path("temperatureUnit").asText("F");
+        // Closet comfort ranges are always stored in Fahrenheit.
         if (unit.equalsIgnoreCase("C")) {
             temp = temp * 9.0 / 5.0 + 32.0;
         }
+        // NWS sometimes omits precipitation chance (null), so use -1 to tell "unknown" apart from 0%.
         int precip = period.path("probabilityOfPrecipitation").path("value").asInt(-1);
         String summary = period.path("shortForecast").asText();
         return new WeatherConditions(temp, precip, summary);
@@ -124,6 +126,7 @@ public class WeatherClient {
     private String sendGet(String url) throws IOException, InterruptedException {
         HttpRequest request = HttpRequest.newBuilder(URI.create(url))
                 .header("Accept", "application/geo+json, application/json")
+                // NWS API rejects requests that don't identify an app via User-Agent.
                 .header("User-Agent", USER_AGENT)
                 .GET()
                 .build();

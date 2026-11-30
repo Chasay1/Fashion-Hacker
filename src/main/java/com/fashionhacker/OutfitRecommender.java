@@ -45,6 +45,8 @@ public class OutfitRecommender {
             if (item.category() != category) {
                 continue;
             }
+            // Jackets can come off as the day warms up, so outerwear only needs to fit the coldest hour;
+            // shirts, pants, and shoes stay on all day and must cover the full range.
             boolean fitsTemp = isOuterwear ? item.isComfortableAt(low) : item.isComfortableAcross(low, high);
             if (!fitsTemp) {
                 continue;
@@ -53,6 +55,7 @@ public class OutfitRecommender {
                 continue;
             }
 
+            // Pick the closest comfort-range midpoint rather than whichever item happens to be first in closet.json.
             double itemMid = (item.minTemperatureF() + item.maxTemperatureF()) / 2.0;
             double diff = Math.abs(itemMid - targetTemp);
             if (bestItem == null || diff < bestDiff) {
@@ -77,6 +80,7 @@ public class OutfitRecommender {
     }
 
     private boolean needsRainGear(ClothingCategory category, int precip) {
+        // Light rain only calls for a rain-ready jacket; wait until 60% before forcing waterproof shoes.
         if (category == ClothingCategory.OUTERWEAR && precip >= RAIN_THRESHOLD) {
             return true;
         }

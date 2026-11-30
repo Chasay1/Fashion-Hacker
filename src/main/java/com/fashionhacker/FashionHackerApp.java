@@ -53,6 +53,8 @@ public class FashionHackerApp {
                     : "\nChoose an option (1-4, m for menu, 0 to exit): ";
             firstPrompt = false;
 
+            // Print and flush before hasNextLine(), because hasNextLine() blocks waiting for input
+            // and mvn exec:java otherwise buffers prompts without a trailing newline.
             System.out.print(message);
             System.out.flush();
             if (!scanner.hasNextLine()) {
